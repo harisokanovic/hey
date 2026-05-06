@@ -60,10 +60,15 @@ type report struct {
 	numRes    int64
 	output    string
 
+	statusPeriod  time.Duration
+	statusBegin   time.Duration
+	statusNumRes  int64
+	statusNumFail int64
+
 	w io.Writer
 }
 
-func newReport(w io.Writer, results chan *result, output string, n int) *report {
+func newReport(w io.Writer, results chan *result, output string, n int, statusPeriod time.Duration) *report {
 	cap := min(n, maxRes)
 	return &report{
 		output:      output,
@@ -78,6 +83,10 @@ func newReport(w io.Writer, results chan *result, output string, n int) *report 
 		delayLats:   make([]float64, 0, cap),
 		lats:        make([]float64, 0, cap),
 		statusCodes: make([]int, 0, cap),
+		statusPeriod:  statusPeriod,
+		statusBegin:   now(),
+		statusNumRes:  0,
+		statusNumFail: 0,
 	}
 }
 
@@ -85,7 +94,9 @@ func runReporter(r *report) {
 	// Loop will continue until channel is closed
 	for res := range r.results {
 		r.numRes++
+		r.statusNumRes++
 		if res.err != nil {
+			r.statusNumFail++
 			r.errorDist[res.err.Error()]++
 		} else {
 			r.avgTotal += res.duration.Seconds()
@@ -108,9 +119,26 @@ func runReporter(r *report) {
 				r.sizeTotal += res.contentLength
 			}
 		}
+		if r.statusPeriod > 0 {
+			currTime := now()
+			statusDelta := currTime - r.statusBegin
+			if statusDelta > r.statusPeriod {
+				r.printStatsUpdate(r.statusNumRes, r.statusNumFail, statusDelta)
+				r.statusBegin = currTime
+				r.statusNumRes = 0
+				r.statusNumFail = 0
+			}
+		}
 	}
 	// Signal reporter is done.
 	r.done <- true
+}
+
+func (r *report) printStatsUpdate(statusNumRes int64, statusNumFail int64, statusDelta time.Duration) {
+	statusDeltaSec := statusDelta.Seconds()
+	statusRps := float64(statusNumRes) / statusDeltaSec
+	r.printf("Status: Completed %d requests (%d failures) over %.3f seconds (%.3f rps)\n",
+		statusNumRes, statusNumFail, statusDeltaSec, statusRps)
 }
 
 func (r *report) finalize(total time.Duration) {

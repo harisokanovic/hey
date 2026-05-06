@@ -96,6 +96,8 @@ type Work struct {
 	stopCh   chan struct{}
 	start    time.Duration
 
+	StatusPeriod time.Duration
+
 	report *report
 }
 
@@ -119,7 +121,7 @@ func (b *Work) Init() {
 func (b *Work) Run() {
 	b.Init()
 	b.start = now()
-	b.report = newReport(b.writer(), b.results, b.Output, b.N)
+	b.report = newReport(b.writer(), b.results, b.Output, b.N, b.StatusPeriod)
 	// Run the reporter first, it polls the result channel until it is closed.
 	go func() {
 		runReporter(b.report)

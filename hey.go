@@ -64,6 +64,7 @@ var (
 	disableKeepAlives  = flag.Bool("disable-keepalive", false, "")
 	disableRedirects   = flag.Bool("disable-redirects", false, "")
 	proxyAddr          = flag.String("x", "", "")
+	statusPeriod       = flag.Duration("status-period", 0, "")
 )
 
 var usage = `Usage: hey [options...] <url>
@@ -234,6 +235,7 @@ func main() {
 		H2:                 *h2,
 		ProxyAddr:          proxyURL,
 		Output:             *output,
+		StatusPeriod:       *statusPeriod,
 	}
 	w.Init()
 
